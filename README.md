@@ -1,453 +1,131 @@
-# 🛡️ ScamShield AI
+# ScamShield AI
 
-> **Your AI Digital Safety Agent**
+Full-stack digital safety application built with **React 19**, **Vite**, and **FastAPI** that uses the Google Gemini Interactions API (`gemini-3.6-flash`) to analyze suspicious SMS/WhatsApp/email messages and screenshots, assign a structured risk score (`0–100`), surface red-flag indicators, and generate situation-specific recovery checklists.
 
-ScamShield AI is an AI-powered digital safety assistant that helps users identify suspicious messages, understand scam indicators, assess risk, and receive practical recovery guidance.
-
-It combines a **React frontend**, **FastAPI backend**, and **Google Gemini AI** to provide an easy-to-use scam detection experience.
-
----
-
-## 🚀 Features
-
-### 🔍 Scam Message Analysis
-
-Paste a suspicious SMS, WhatsApp message, email, job offer, investment message, or payment request and let ScamShield analyze it.
-
-The system provides:
-
-- Scam type
-- Risk score
-- Risk level
-- Confidence score
-- Explanation of suspicious indicators
-- Recommended actions
-
-### 🖼️ Screenshot Analysis
-
-Upload a screenshot of a suspicious conversation or message and analyze its contents using AI.
-
-### 🆘 Recovery Assistance
-
-If you have already interacted with a scam, ScamShield provides personalized guidance and recommended next steps.
-
-### ⚡ Quick Demo Samples
-
-The application includes sample scenarios such as:
-
-- 💼 Job scams
-- 🏦 OTP scams
-- 💰 Investment scams
+![Python](https://img.shields.io/badge/Python-FastAPI%200.141-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=black)
+![Gemini](https://img.shields.io/badge/Google%20GenAI-gemini--3.6--flash-4285F4?logo=google&logoColor=white)
+![Lint](https://img.shields.io/badge/Lint-oxlint-10B981)
 
 ---
 
-## 🏗️ Architecture
+## Key Features
 
-```text
-┌──────────────────────┐
-│      React.js        │
-│      Frontend        │
-│       Vercel         │
-└──────────┬───────────┘
-           │
-           │ REST API
-           ▼
-┌──────────────────────┐
-│      FastAPI         │
-│       Backend        │
-│       Render         │
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│   Google Gemini AI   │
-│   Scam Analysis      │
-└──────────────────────┘
+- **Message & Screenshot Scam Analysis (`POST /analyze`, `POST /analyze-screenshot`):** Evaluates pasted text (with 3 built-in demo scenarios: Job Scam, OTP Scam, Investment Scam) or uploaded screenshots (base64-encoded image input) and returns `scam_type`, `risk_score` (`0–100`), `risk_level` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), `confidence`, `summary`, `indicators`, `recommended_actions`, and `extracted_text` (for images).
+- **Interactive Recovery Agent (`POST /recovery`):** Tailors an immediate recovery plan (`immediate_actions`, `things_to_avoid`, `accounts_to_secure`, `evidence_to_preserve`) with an interactive completion checklist based on five user exposure states (received only, clicked link, entered personal details, shared OTP, or made payment).
+- **Local Scan Dashboard:** Tracks Total Scans, High-Risk detections (`HIGH`/`CRITICAL`), Low-Risk scans, and the 5 most recent scan entries in browser `localStorage` (`scamshield_history`).
+- **Server-Side API Key Isolation:** Keeps `GEMINI_API_KEY` on the FastAPI backend rather than bundling credentials into the React client.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    User["User (Text / Screenshot / Exposure State)"] --> UI["React 19 + Vite Frontend"]
+    UI -->|POST /analyze| API["FastAPI Backend (backend/main.py)"]
+    UI -->|POST /analyze-screenshot multipart| API
+    UI -->|POST /recovery| API
+    API --> Service["gemini_service.py"]
+    Service --> Gemini["Google Gemini Interactions API (gemini-3.6-flash)"]
+    UI -.->|scamshield_history| Storage[("Browser localStorage")]
 ```
 
 ---
 
-## 🛠️ Tech Stack
+## Technology Stack
 
-### Frontend
-
-- React.js
-- JavaScript
-- HTML
-- CSS
-- Vercel
-
-### Backend
-
-- Python
-- FastAPI
-- Uvicorn
-- Pydantic
-- REST APIs
-- Render
-
-### AI
-
-- Google Gemini AI
-- Google Gen AI SDK
-
-### Development Tools
-
-- Git
-- GitHub
-- VS Code
-- Python Virtual Environment
+| Layer | Technologies | Role |
+|---|---|---|
+| Frontend | React `19.2`, Vite `8.2`, `oxlint` `1.75` | Single-page UI, screenshot preview, risk ring, recovery checklist, `localStorage` dashboard |
+| Backend | Python, FastAPI `0.141.1`, Uvicorn `0.52.3`, Pydantic `2.13.4` | REST endpoints, CORS middleware, multipart upload handling |
+| AI Integration | `google-genai` `2.18.1` (`gemini-3.6-flash`) | Text + multimodal screenshot scam classification and recovery planning |
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 ScamShield-AI/
-│
 ├── backend/
-│   ├── main.py
-│   ├── gemini_service.py
-│   ├── requirements.txt
-│   └── venv/
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx
-│   │   └── ...
-│   ├── package.json
-│   └── ...
-│
-└── README.md
-```
-
-> **Note:** Do not commit the `venv/` directory to GitHub. Add it to `.gitignore`.
-
----
-
-## 🔌 API Endpoints
-
-| Method | Endpoint | Purpose |
-|--------|----------|---------|
-| GET | `/` | Backend health/home endpoint |
-| POST | `/analyze` | Analyze a suspicious message |
-| POST | `/recovery` | Generate recovery guidance |
-| POST | `/analyze-screenshot` | Analyze a suspicious screenshot |
-
-### Example: Analyze a Message
-
-```bash
-curl -X POST \
-  "https://scamshield-ai-dfc5.onrender.com/analyze" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "message": "Congratulations! You have been selected for a work-from-home job. Pay ₹1499 as a refundable registration fee within 20 minutes."
-  }'
-```
-
-### Example Response
-
-```json
-{
-  "scam_type": "Fake Job / Advance-Fee Scam",
-  "risk_score": 95,
-  "risk_level": "CRITICAL",
-  "confidence": 98,
-  "summary": "This message displays clear indicators of an employment scam.",
-  "indicators": [
-    "Demands an upfront payment or registration fee",
-    "Uses artificial urgency",
-    "Claims job selection without a prior application process"
-  ],
-  "recommended_actions": [
-    "Do not pay any money or share bank/personal details.",
-    "Block and report the sender immediately."
-  ]
-}
+│   ├── main.py              # FastAPI app, CORSMiddleware, /, /analyze, /analyze-screenshot, /recovery
+│   ├── gemini_service.py    # Google GenAI Interactions client & JSON prompt parsers
+│   └── requirements.txt     # Pinned backend dependencies
+└── frontend/
+    ├── index.html
+    ├── package.json         # React 19, Vite 8, oxlint scripts
+    ├── vite.config.js
+    └── src/
+        ├── App.jsx          # Main UI, demo scenarios, recovery checklist, localStorage history
+        ├── index.css
+        └── main.jsx
 ```
 
 ---
 
-## ⚙️ Local Setup
+## Running Locally
 
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/ramritheesh/ScamShield-AI.git
-cd ScamShield-AI
-```
-
----
-
-### 2. Backend Setup
-
-Navigate to the backend:
+### 1. Backend (`ScamShield-AI/backend`)
+Run from inside `backend/` so `main.py` resolves `from gemini_service import ...`:
 
 ```bash
 cd backend
-```
-
-Create a virtual environment:
-
-```bash
-python3 -m venv venv
-```
-
-Activate it:
-
-```bash
-source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file inside the `backend` directory:
-
-```env
-GEMINI_API_KEY=your_google_gemini_api_key
+Create `backend/.env`:
+```dotenv
+GEMINI_API_KEY=your_gemini_api_key
 ```
 
-Start the FastAPI server:
-
+Start the API server (`http://127.0.0.1:8000`, Swagger UI at `/docs`):
 ```bash
 uvicorn main:app --reload
 ```
 
-The backend will be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-FastAPI Swagger documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
----
-
-### 3. Frontend Setup
-
-Open another terminal:
-
+### 2. Frontend (`ScamShield-AI/frontend`)
 ```bash
 cd frontend
-```
-
-Install dependencies:
-
-```bash
 npm install
 ```
 
-Start the development server:
+Create `frontend/.env` to point to your local backend:
+```dotenv
+VITE_API_URL=http://127.0.0.1:8000
+```
 
+Start the dev server (`npm run lint` runs `oxlint`, `npm run build` builds production assets):
 ```bash
 npm run dev
 ```
 
-Open the URL shown by Vite, usually:
+---
 
-```text
-http://localhost:5173
-```
+## API Reference
+
+| Method | Endpoint | Request Body / Input | Output |
+|---|---|---|---|
+| `GET` | `/` | — | Health banner JSON (`{"message": "ScamShield AI is running 🚀"}`) |
+| `POST` | `/analyze` | `{"message": "..."}` | Risk score, risk level, scam type, confidence, summary, indicators, actions |
+| `POST` | `/analyze-screenshot` | Multipart `file` (`UploadFile`) | Extracted screenshot text + risk analysis fields |
+| `POST` | `/recovery` | `{"message": "...", "situation": "..."}` | Categorized recovery checklist and explanation |
 
 ---
 
-## 🔐 Environment Variables
+## Limitations & Engineering Notes
 
-ScamShield requires a Gemini API key.
-
-Create:
-
-```text
-backend/.env
-```
-
-Add:
-
-```env
-GEMINI_API_KEY=your_google_gemini_api_key
-```
-
-### ⚠️ Important
-
-**Never commit your API key to GitHub.**
-
-Add the following to `.gitignore`:
-
-```text
-.env
-venv/
-__pycache__/
-*.pyc
-```
-
-For production deployment, configure `GEMINI_API_KEY` in the backend hosting platform's environment variables.
+- **CORS Configuration for Local Dev:** `backend/main.py` sets `allow_origin_regex=r"https://.*\.vercel\.app"` in `CORSMiddleware`. Local browser requests from `http://localhost:5173` require adding local origin(s) to `CORSMiddleware` or configuring a Vite `/api` proxy.
+- **Default API Target:** If `VITE_API_URL` is unset in `frontend/.env`, `frontend/src/App.jsx` defaults to `https://scamshield-ai-dfc5.onrender.com`.
+- **Import-Time Env Check:** `backend/gemini_service.py` raises a `ValueError` on module import when `GEMINI_API_KEY` is missing.
+- **Prompt-Based JSON Parsing:** `gemini_service.py` parses JSON from prompt instructions without a strict `response_schema`; malformed responses fall back to `scam_type: "Unknown"` and `risk_score: 0`.
+- **Testing & Licensing:** `oxlint` is configured for frontend linting, and no automated unit/integration test suite, CI workflow, or `LICENSE` file is currently included; `frontend/README.md`, `frontend/src/App.css`, and `frontend/src/assets/` retain unused Vite starter template files.
 
 ---
 
-## 🌐 Deployment
-
-### Frontend
-
-The React frontend is deployed using **Vercel**.
-
-### Backend
-
-The FastAPI backend is deployed using **Render**.
-
-Production architecture:
-
-```text
-User
-  │
-  ▼
-Vercel
-React Frontend
-  │
-  │ HTTPS REST API
-  ▼
-Render
-FastAPI Backend
-  │
-  ▼
-Google Gemini API
-```
-
----
-
-## 🧪 Example Scam Messages
-
-### 💼 Job Scam
-
-```text
-Congratulations! You have been selected for a work-from-home job.
-Pay ₹1499 as a refundable registration fee within 20 minutes.
-```
-
-### 🔐 OTP Scam
-
-```text
-Your account will be blocked today.
-Share the OTP you received to verify your account immediately.
-```
-
-### 💰 Investment Scam
-
-```text
-Invest ₹5000 today and get guaranteed returns of ₹50,000 within one week.
-Limited slots available. Pay now.
-```
-
-These examples demonstrate common warning signs such as:
-
-- Artificial urgency
-- Requests for money
-- OTP requests
-- Guaranteed returns
-- Pressure to act immediately
-- Requests for sensitive information
-
----
-
-## 🎯 Why ScamShield AI?
-
-Online scams often rely on:
-
-- Urgency
-- Fear
-- Attractive rewards
-- Fake job opportunities
-- Impersonation
-- Requests for sensitive information
-- Advance payments
-
-ScamShield AI provides users with a second layer of protection by helping them **pause, understand the warning signs, and make safer decisions**.
-
-> **Detect. Understand. Recover.**
-
----
-
-## 🔮 Future Improvements
-
-Planned improvements include:
-
-- 🌍 Multilingual scam detection
-- 🔗 URL and link safety analysis
-- 📱 Sender and phone number risk analysis
-- 🧠 Improved scam classification
-- 🖼️ Advanced OCR for screenshots
-- 📊 Scam trend analytics
-- 🔔 Real-time scam alerts
-- 🛡️ Browser and mobile integration
-- 💬 More personalized recovery workflows
-
----
-
-## ⚠️ Disclaimer
-
-ScamShield AI is an assistive tool and should not be treated as a guaranteed scam detector.
-
-AI-generated results may occasionally be incorrect. Users should independently verify suspicious communications through official channels.
-
-Never share:
-
-- Passwords
-- OTPs
-- Bank details
-- UPI PINs
-- Credit/debit card details
-- Other sensitive information
-
----
-
-## 👨‍💻 Author
+## Author
 
 **Ram Ritheesh**
-
-Built as an AI-powered digital safety project using:
-
-**React.js • FastAPI • Python • Google Gemini AI**
-
----
-
-## ⭐ Contributing
-
-Contributions, ideas, and improvements are welcome.
-
-### 1. Fork the repository
-
-### 2. Create a feature branch
-
-```bash
-git checkout -b feature/your-feature
-```
-
-### 3. Make your changes
-
-### 4. Commit your changes
-
-```bash
-git add .
-git commit -m "Add your feature"
-```
-
-### 5. Push the branch
-
-```bash
-git push origin feature/your-feature
-```
-
-### 6. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is intended for educational and demonstration purposes.
+- GitHub: [github.com/ramritheesh](https://github.com/ramritheesh)
+- LinkedIn: [linkedin.com/in/k-v-ram-ritheesh](https://www.linkedin.com/in/k-v-ram-ritheesh/)
